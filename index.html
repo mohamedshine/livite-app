@@ -105,7 +105,7 @@ svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stro
 .flip .shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,0) 40%,rgba(0,0,0,.25));opacity:0}
 #scroller{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(var(--safe-top) + 64px) 0 calc(var(--safe-bot) + 90px)}
 .slot{margin:0 auto 14px;position:relative;background:var(--pagebg);box-shadow:0 4px 18px rgba(0,0,0,.15)}
-.slot canvas{width:100%;height:100%;display:block}
+.slot .pagewrap{box-shadow:none}
 .slot .num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#999;font-size:13px}
 #dim{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:8}
 .chrome{position:absolute;left:0;right:0;z-index:10;color:var(--rtext);background:color-mix(in srgb,var(--pagebg) 82%,transparent);-webkit-backdrop-filter:saturate(1.6) blur(18px);backdrop-filter:saturate(1.6) blur(18px);transition:transform .25s ease,opacity .25s ease}
@@ -167,6 +167,28 @@ mark{background:rgba(200,137,59,.35);color:inherit;border-radius:3px;padding:0 1
 .kv{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
 .kv span:last-child{color:var(--muted);text-align:right}
 .danger{color:#C0392B}
+.pagewrap{position:relative;background:#fff;box-shadow:0 6px 24px rgba(0,0,0,.22);border-radius:2px}
+.pagewrap canvas.pg{width:100%!important;height:100%!important;box-shadow:none!important;border-radius:0!important}
+.textLayer{position:absolute;inset:0;overflow:hidden;line-height:1;-webkit-text-size-adjust:none;text-size-adjust:none;transform-origin:0 0;z-index:3;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+.textLayer span,.textLayer br{color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0 0}
+.textLayer ::selection{background:rgba(200,137,59,.4)}
+.textLayer .endOfContent{display:block;position:absolute;inset:100% 0 0;z-index:-1;cursor:default;-webkit-user-select:none;user-select:none}
+.hl-layer{position:absolute;inset:0;z-index:2;pointer-events:none}
+.hl{position:absolute;border-radius:2px;mix-blend-mode:multiply}
+.c-yellow{background:rgba(255,214,0,.48)}.c-green{background:rgba(110,210,110,.48)}.c-blue{background:rgba(100,170,255,.48)}.c-pink{background:rgba(255,120,170,.48)}
+#reader.t-night .hl{mix-blend-mode:normal;opacity:.5}
+#selbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--safe-bot) + 104px);z-index:30;background:var(--card);color:var(--text);display:flex;align-items:center;gap:12px;padding:10px 16px;border-radius:999px;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+#selbar .dot{width:30px;height:30px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.18)}
+#selbar .dot.c-yellow{background:#FFD600}#selbar .dot.c-green{background:#6ED26E}#selbar .dot.c-blue{background:#64AAFF}#selbar .dot.c-pink{background:#FF78AA}
+#selbar .sep{width:1px;height:24px;background:var(--line)}
+#selbar .tx{font-size:14px;font-weight:600;color:var(--accent)}
+#busy{position:fixed;inset:0;z-index:150;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:30px}
+#busy .card{background:var(--card);color:var(--text);border-radius:18px;padding:22px 24px;max-width:340px;width:100%;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+#busy .spin{margin:0 auto 12px;color:var(--accent);opacity:1}
+#busy b{font-family:var(--serif);display:block;margin-bottom:6px}
+#busy small{color:var(--muted);display:block;word-break:break-word}
+#filePick{position:fixed;left:-2000px;top:0;width:1px;height:1px;opacity:0}
+label.btn,label.iconbtn{cursor:pointer}
 #toast{position:fixed;left:50%;bottom:calc(var(--safe-bot) + 26px);transform:translate(-50%,30px);background:rgba(20,22,26,.92);color:#fff;padding:11px 18px;border-radius:14px;font-size:14px;z-index:200;opacity:0;transition:all .3s;max-width:88vw;text-align:center;pointer-events:none}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 </style>
@@ -203,7 +225,7 @@ mark{background:rgba(200,137,59,.35);color:inherit;border-radius:3px;padding:0 1
     <button class="iconbtn" id="btnSettings" aria-label="Réglages"><svg class="i"><use href="#i-gear"/></svg></button>
     <div style="display:flex;gap:6px">
       <button class="iconbtn" id="btnSort" aria-label="Trier"><svg class="i"><use href="#i-sort"/></svg></button>
-      <button class="iconbtn addbtn" id="btnAdd" aria-label="Importer un PDF"><svg class="i"><use href="#i-plus"/></svg></button>
+      <label class="iconbtn addbtn" for="filePick" id="btnAdd" role="button" aria-label="Importer un PDF"><svg class="i"><use href="#i-plus"/></svg></label>
     </div>
   </div>
   <div style="padding:0 18px"><h1 class="lib-head-title serif" style="font-size:32px;margin:6px 0 2px;font-weight:600">Bibliothèque</h1></div>
@@ -214,7 +236,7 @@ mark{background:rgba(200,137,59,.35);color:inherit;border-radius:3px;padding:0 1
     <button class="x" id="installClose" aria-label="Fermer">✕</button>
   </div>
   <div id="libContent"></div>
-  <input type="file" id="filePick" accept="application/pdf,.pdf" multiple hidden>
+  <input type="file" id="filePick" accept=".pdf,application/pdf" multiple>
 </main>
 
 <!-- ===== Lecteur ===== -->
@@ -244,6 +266,16 @@ mark{background:rgba(200,137,59,.35);color:inherit;border-radius:3px;padding:0 1
   <div id="sheetTop"></div>
   <div class="body" id="sheetBody"></div>
 </div>
+<div id="selbar" class="hidden">
+  <button class="dot c-yellow" data-hl="yellow" aria-label="Surligner en jaune"></button>
+  <button class="dot c-green" data-hl="green" aria-label="Surligner en vert"></button>
+  <button class="dot c-blue" data-hl="blue" aria-label="Surligner en bleu"></button>
+  <button class="dot c-pink" data-hl="pink" aria-label="Surligner en rose"></button>
+  <span class="sep"></span>
+  <button class="tx" data-hl="note">Note</button>
+  <button class="tx" data-hl="copy">Copier</button>
+</div>
+<div id="busy" class="hidden"><div class="card"><div class="spin"></div><b id="busyTitle">Importation…</b><small id="busyText"></small></div></div>
 <div id="toast"></div>
 
 <script src="https://fastly.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/pdf.min.js"></script>
@@ -373,7 +405,8 @@ function renderLibrary() {
     el.innerHTML = `<div class="empty">${icon('i-books')}
       <h2>Votre bibliothèque est vide</h2>
       <p>Importez vos livres, manuels et documents PDF.<br>Ils restent sur cet appareil et se lisent sans connexion.</p>
-      <button class="btn" data-act="import">${icon('i-plus')} Importer un PDF</button></div>`;
+      <label class="btn" for="filePick" role="button">${icon('i-plus')} Importer un PDF</label>
+      <p style="font-size:13px;margin-top:18px">Astuce : les PDF reçus sur WhatsApp ou par e-mail doivent d'abord être enregistrés dans l'app <b>Fichiers</b>.</p></div>`;
     return;
   }
   const reading = books.filter((b) => stateOf(b) === 'reading').sort((a, b) => b.lastOpened - a.lastOpened).slice(0, 10);
@@ -405,49 +438,71 @@ $('#libContent').addEventListener('click', (e) => {
   if (t.dataset.open) openBook(t.dataset.open);
   else if (t.dataset.filter) { prefs.filter = t.dataset.filter; savePrefs(); renderLibrary(); }
   else if (t.dataset.menu) bookMenu(t.dataset.menu);
-  else if (t.dataset.act === 'import') $('#filePick').click();
 });
-$('#btnAdd').onclick = () => $('#filePick').click();
-$('#filePick').onchange = async (e) => { const files = [...e.target.files]; e.target.value = ''; await importFiles(files); };
+$('#filePick').addEventListener('change', async (e) => { const files = [...(e.target.files || [])]; await importFiles(files); e.target.value = ''; });
+// Glisser-déposer (ordinateur, iPad)
+document.addEventListener('dragover', (e) => { if (!R.book) e.preventDefault(); });
+document.addEventListener('drop', (e) => { if (R.book) return; e.preventDefault(); importFiles([...(e.dataTransfer && e.dataTransfer.files || [])]); });
 $('#btnSort').onclick = () => openSheet('Trier par', Object.entries(SORTS).map(([k, v]) =>
   `<button class="opt" data-sort="${k}">${v}${prefs.sort === k ? '<span class="ck">✓</span>' : ''}</button>`).join(''), (body) => {
   body.onclick = (e) => { const b = e.target.closest('[data-sort]'); if (!b) return; prefs.sort = b.dataset.sort; savePrefs(); closeSheet(); renderLibrary(); };
 });
 $('#btnSettings').onclick = appSettings;
 
+function busy(title, text) {
+  if (title === false) { $('#busy').classList.add('hidden'); return; }
+  $('#busyTitle').textContent = title; $('#busyText').textContent = text || '';
+  $('#busy').classList.remove('hidden');
+}
+
+function errText(err) {
+  const name = err && err.name || '';
+  if (name === 'PasswordException') return 'mot de passe non fourni';
+  if (name === 'InvalidPDFException') return 'ce fichier n\'est pas un PDF valide ou il est endommagé';
+  if (name === 'QuotaExceededError') return 'plus assez d\'espace de stockage sur l\'appareil';
+  return (err && err.message) || 'erreur inconnue';
+}
+
 async function importFiles(files) {
-  const pdfs = files.filter((f) => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name));
-  if (!pdfs.length) return;
-  let ok = 0;
-  for (const [i, f] of pdfs.entries()) {
-    toast(`Importation ${i + 1}/${pdfs.length} : ${f.name}`, 60000);
+  if (!files.length) return;
+  busy('Préparation…', 'Chargement du moteur de lecture');
+  try { await ensurePdf(); }
+  catch (e) { busy(false); alert('Le moteur de lecture n\'a pas pu démarrer.\n\nOuvrez LIVITE une première fois avec une connexion Internet, puis réessayez.\n\nDétail : ' + errText(e)); return; }
+  if (!DB.db) { busy(false); alert('Le stockage de l\'appareil est indisponible (navigation privée ?). Ouvrez LIVITE dans Safari en mode normal.'); return; }
+  let ok = 0; const failed = [];
+  for (const [i, f] of files.entries()) {
+    busy(`Importation ${i + 1} sur ${files.length}`, f.name);
+    let pdf = null;
     try {
       const buf = await f.arrayBuffer();
-      const pdf = await loadPdf(new Uint8Array(buf.slice(0)));
-      let title = f.name.replace(/\.pdf$/i, '').replace(/[_]+/g, ' ').trim();
+      if (!buf || !buf.byteLength) throw new Error('fichier vide');
+      pdf = await loadPdf(new Uint8Array(buf.slice(0)));
+      let title = (f.name || 'Document').replace(/\.pdf$/i, '').replace(/[_]+/g, ' ').trim() || 'Document';
       let author = '';
       try {
         const meta = await pdf.getMetadata();
-        const t = (meta.info && meta.info.Title || '').trim();
-        if (t.length > 2 && !/\.(docx?|pptx?)$|^untitled|^microsoft/i.test(t)) title = t;
-        author = (meta.info && meta.info.Author || '').trim();
+        const t = String(meta.info && meta.info.Title || '').trim();
+        if (t.length > 2 && !/\.(docx?|pptx?|indd)$|^untitled|^microsoft|^sans titre/i.test(t)) title = t;
+        author = String(meta.info && meta.info.Author || '').trim();
       } catch (e) {}
       let cover = '';
-      try { cover = await renderThumb(pdf, 1, 360); } catch (e) {}
-      const book = { id: uid(), title, author, pages: pdf.numPages, size: f.size, added: Date.now(), lastOpened: 0,
-        page: 0, fav: false, seconds: 0, cover, bookmarks: [], notes: [] };
+      try { cover = await Promise.race([renderThumb(pdf, 1, 360), new Promise((r) => setTimeout(() => r(''), 15000))]); } catch (e) {}
+      const book = { id: uid(), title, author, pages: pdf.numPages, size: f.size || buf.byteLength, added: Date.now(), lastOpened: 0,
+        page: 0, fav: false, seconds: 0, cover, bookmarks: [], notes: [], highlights: [] };
       await DB.put('files', { id: book.id, data: buf });
-      await DB.put('books', book);
+      try { await DB.put('books', book); } catch (e) { await DB.del('files', book.id).catch(() => {}); throw e; }
       books.push(book); ok++;
-      pdf.destroy();
     } catch (err) {
       console.error(err);
-      toast(`« ${f.name} » n'a pas pu être importé : ${err && err.message ? err.message : 'PDF illisible'}`, 4000);
-      await new Promise((r) => setTimeout(r, 1500));
+      failed.push(`• ${f.name} : ${errText(err)}`);
+    } finally {
+      try { pdf && pdf.destroy(); } catch (e) {}
     }
   }
+  busy(false);
   renderLibrary();
   if (ok) toast(ok > 1 ? `${ok} livres ajoutés à votre bibliothèque` : 'Livre ajouté à votre bibliothèque');
+  if (failed.length) alert(`${failed.length} document(s) n'ont pas pu être importés :\n\n${failed.join('\n')}`);
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 }
 
@@ -495,7 +550,7 @@ function bookInfo(b) {
     <div class="kv"><span>Progression</span><span>${progLabel(b)}</span></div>
     <div class="kv"><span>Page actuelle</span><span>${b.page + 1} / ${b.pages}</span></div>
     <div class="kv"><span>Temps de lecture</span><span>${fmtDur(b.seconds)}</span></div>
-    <div class="kv"><span>Signets · Notes</span><span>${b.bookmarks.length} · ${b.notes.length}</span></div>
+    <div class="kv"><span>Signets · Surlignages · Notes</span><span>${(b.bookmarks || []).length} · ${(b.highlights || []).length} · ${(b.notes || []).length}</span></div>
     <div class="kv"><span>Taille</span><span>${fmtSize(b.size)}</span></div>
     <div class="kv"><span>Ajouté le</span><span>${new Date(b.added).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</span></div>
     ${b.lastOpened ? `<div class="kv"><span>Dernière lecture</span><span>${new Date(b.lastOpened).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })}</span></div>` : ''}`);
@@ -564,6 +619,7 @@ async function openBook(id) {
     if (!rec) throw new Error('Fichier introuvable sur cet appareil.');
     R.pdf = await loadPdf(new Uint8Array(rec.data));
     if (b.pages !== R.pdf.numPages) b.pages = R.pdf.numPages;
+    b.highlights = b.highlights || []; b.bookmarks = b.bookmarks || []; b.notes = b.notes || [];
     b.lastOpened = Date.now();
     DB.put('books', b);
     $('#rSlider').max = b.pages; 
@@ -595,6 +651,7 @@ async function closeReader(skipHistory) {
   R.pdf = null; R.book = null; R.cache.clear();
   releaseWake();
   $('#reader').classList.add('hidden');
+  $('#selbar').classList.add('hidden');
   document.documentElement.style.overflow = '';
   closeSheet();
   renderLibrary();
@@ -620,10 +677,10 @@ function stageSize() {
   return { w: Math.max(100, w), h: Math.max(100, h) };
 }
 
-/* Rendu d'une page en haute définition, avec cache des pages voisines. */
+/* Rendu d'une page : image haute définition + calque de texte (sélection) + calque de surlignages. */
 function renderPage(index, fitW, fitH, zoom = 1) {
   const key = `${index}|${Math.round(fitW)}x${Math.round(fitH)}|${zoom}|${prefs.mode}`;
-  if (R.cache.has(key)) { const c = R.cache.get(key); R.cache.delete(key); R.cache.set(key, c); return Promise.resolve(c); }
+  if (R.cache.has(key)) { const c = R.cache.get(key); R.cache.delete(key); R.cache.set(key, c); drawHighlights(c); return Promise.resolve(c); }
   if (R.pending.has(key)) return R.pending.get(key);
   const pdf = R.pdf;
   const p = (async () => {
@@ -631,25 +688,46 @@ function renderPage(index, fitW, fitH, zoom = 1) {
     const vp1 = page.getViewport({ scale: 1 });
     let s = fitH ? Math.min(fitW / vp1.width, fitH / vp1.height) : fitW / vp1.width;
     s *= zoom;
+    const cssVp = page.getViewport({ scale: s });
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
     let px = s * dpr;
     const maxPx = 14e6; // limite de taille des canvas sur iOS
     if (vp1.width * px * vp1.height * px > maxPx) px = Math.sqrt(maxPx / (vp1.width * vp1.height));
     const vp = page.getViewport({ scale: px });
+    const wrap = document.createElement('div');
+    wrap.className = 'pagewrap'; wrap.dataset.page = index;
+    wrap.style.width = Math.floor(cssVp.width) + 'px'; wrap.style.height = Math.floor(cssVp.height) + 'px';
     const c = document.createElement('canvas');
-    c.className = 'pg';
-    c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
-    c.style.width = Math.floor(vp1.width * s) + 'px'; c.style.height = Math.floor(vp1.height * s) + 'px';
+    c.className = 'pg'; c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
     const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
     await page.render({ canvasContext: ctx, viewport: vp }).promise;
-    R.cache.set(key, c);
-    while (R.cache.size > 7) R.cache.delete(R.cache.keys().next().value);
-    return c;
+    const hl = document.createElement('div'); hl.className = 'hl-layer';
+    const tl = document.createElement('div'); tl.className = 'textLayer';
+    tl.style.setProperty('--scale-factor', s);
+    wrap.append(c, hl, tl);
+    drawHighlights(wrap);
+    // Calque de texte en arrière-plan : il permet de sélectionner, copier et surligner.
+    page.getTextContent().then((tc) => {
+      if (!tc.items.length) return;
+      return pdfjsLib.renderTextLayer({ textContentSource: tc, container: tl, viewport: cssVp, textDivs: [] }).promise;
+    }).catch(() => {});
+    R.cache.set(key, wrap);
+    while (R.cache.size > 9) R.cache.delete(R.cache.keys().next().value);
+    return wrap;
   })();
   R.pending.set(key, p);
   p.finally(() => R.pending.delete(key));
   return p;
 }
+
+function drawHighlights(wrap) {
+  if (!R.book || !wrap) return;
+  const layer = wrap.querySelector('.hl-layer'); if (!layer) return;
+  const i = +wrap.dataset.page;
+  layer.innerHTML = (R.book.highlights || []).filter((h) => h.page === i).map((h) => h.rects.map((r) =>
+    `<div class="hl c-${h.color}" style="left:${r[0] * 100}%;top:${r[1] * 100}%;width:${r[2] * 100}%;height:${r[3] * 100}%"></div>`).join('')).join('');
+}
+function redrawAllHighlights() { document.querySelectorAll('#reader .pagewrap').forEach(drawHighlights); }
 
 async function applyMode() {
   const book = prefs.mode === 'book';
@@ -667,7 +745,7 @@ async function showPage(index, dir) {
   const { w, h } = stageSize();
   const target = await renderPage(index, w, h, R.zoom);
   const box = $('#pagebox');
-  const current = box.querySelector('canvas.pg');
+  const current = box.querySelector('.pagewrap');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (dir && current && !reduce && R.zoom === 1) {
     R.animating = true;
@@ -701,10 +779,18 @@ async function showPage(index, dir) {
   if (R.zoom === 1) setTimeout(() => { if (!R.pdf) return; [index + 1, index - 1, index + 2].forEach((i) => { if (i >= 0 && i < R.book.pages) renderPage(i, w, h, 1).catch(() => {}); }); }, 60);
 }
 
-function cloneCanvas(src) {
+function cloneCanvas(wrap) {
+  // Copie « photo » d'une page (image + surlignages) pour l'animation du tournage.
+  const src = wrap.querySelector('canvas');
   const c = document.createElement('canvas'); c.className = 'pg';
-  c.width = src.width; c.height = src.height; c.style.width = src.style.width; c.style.height = src.style.height;
-  c.getContext('2d').drawImage(src, 0, 0);
+  c.width = src.width; c.height = src.height; c.style.width = wrap.style.width; c.style.height = wrap.style.height;
+  const ctx = c.getContext('2d'); ctx.drawImage(src, 0, 0);
+  const colors = { yellow: 'rgba(255,214,0,.45)', green: 'rgba(110,210,110,.45)', blue: 'rgba(100,170,255,.45)', pink: 'rgba(255,120,170,.45)' };
+  const i = +wrap.dataset.page;
+  (R.book && R.book.highlights || []).filter((h) => h.page === i).forEach((h) => {
+    ctx.fillStyle = colors[h.color] || colors.yellow;
+    h.rects.forEach((r) => ctx.fillRect(r[0] * c.width, r[1] * c.height, r[2] * c.width, r[3] * c.height));
+  });
   return c;
 }
 
@@ -744,9 +830,11 @@ function updateUI() {
 (() => {
   const st = $('#stage');
   let sx = 0, sy = 0, st0 = 0, lastTap = 0, tapTimer = null, active = false;
-  st.addEventListener('pointerdown', (e) => { active = true; sx = e.clientX; sy = e.clientY; st0 = Date.now(); });
+  const selecting = () => { const sel = window.getSelection(); return sel && !sel.isCollapsed && sel.toString().trim().length > 0; };
+  st.addEventListener('pointerdown', (e) => { active = !selecting(); sx = e.clientX; sy = e.clientY; st0 = Date.now(); });
   st.addEventListener('pointerup', (e) => {
     if (!active) return; active = false;
+    if (selecting()) return;
     const dx = e.clientX - sx, dy = e.clientY - sy, dt = Date.now() - st0;
     if (R.zoom === 1 && Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2 && dt < 800) { go(dx < 0 ? 1 : -1); return; }
     if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && dt < 500) {
@@ -805,14 +893,13 @@ async function buildScroller() {
     entries.forEach((en) => {
       const slot = en.target, i = +slot.dataset.i;
       if (en.isIntersecting) {
-        if (slot.querySelector('canvas')) return;
-        renderPage(i, width, 0, 1).then((c) => {
-          if (!slot.isConnected || slot.querySelector('canvas')) return;
-          const cc = cloneCanvas(c); cc.style.width = '100%'; cc.style.height = '100%';
-          slot.style.height = c.style.height; slot.append(cc);
+        if (slot.querySelector('.pagewrap')) return;
+        renderPage(i, width, 0, 1).then((w) => {
+          if (!slot.isConnected || slot.querySelector('.pagewrap')) return;
+          slot.style.height = w.style.height; slot.append(w);
         }).catch(() => {});
       } else {
-        const cv = slot.querySelector('canvas'); if (cv && Math.abs(i - R.page) > 4) cv.remove();
+        const pw = slot.querySelector('.pagewrap'); if (pw && Math.abs(i - R.page) > 4) pw.remove();
       }
     });
   }, { root: sc, rootMargin: '900px 0px' });
@@ -831,7 +918,7 @@ async function buildScroller() {
   };
   let tapStart = 0, tx = 0, ty = 0;
   sc.onpointerdown = (e) => { tapStart = Date.now(); tx = e.clientX; ty = e.clientY; };
-  sc.onpointerup = (e) => { if (Date.now() - tapStart < 350 && Math.abs(e.clientX - tx) < 8 && Math.abs(e.clientY - ty) < 8) showChrome(); };
+  sc.onpointerup = (e) => { const sel = window.getSelection(); if (sel && !sel.isCollapsed) return; if (Date.now() - tapStart < 350 && Math.abs(e.clientX - tx) < 8 && Math.abs(e.clientY - ty) < 8) showChrome(); };
 }
 
 function scrollToPage(i, instant) {
@@ -886,14 +973,15 @@ async function pageText(i) {
 $('#rNav').onclick = () => navSheet('toc');
 async function navSheet(tab) {
   const b = R.book;
-  const top = `<div class="seg">${[['toc', 'Sommaire'], ['bm', 'Signets'], ['notes', 'Notes']].map(([k, v]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${v}</button>`).join('')}</div>`;
+  const top = `<div class="seg">${[['toc', 'Sommaire'], ['bm', 'Signets'], ['hl', 'Surlignés'], ['notes', 'Notes']].map(([k, v]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${v}</button>`).join('')}</div>`;
   openSheet(b.title, '<div class="muted" style="padding:20px 0;text-align:center">Chargement…</div>', (body, topEl) => {
     topEl.onclick = (e) => { const t = e.target.closest('[data-tab]'); if (t) navSheet(t.dataset.tab); };
     body.onclick = async (e) => {
-      const del = e.target.closest('[data-delbm],[data-delnote]');
+      const del = e.target.closest('[data-delbm],[data-delnote],[data-delhl]');
       if (del) {
         e.stopPropagation();
         if (del.dataset.delbm !== undefined) b.bookmarks.splice(+del.dataset.delbm, 1);
+        else if (del.dataset.delhl !== undefined) { b.highlights = b.highlights.filter((h) => h.id !== del.dataset.delhl); redrawAllHighlights(); }
         else b.notes = b.notes.filter((n) => n.id !== del.dataset.delnote);
         await DB.put('books', b); updateUI(); navSheet(tab); return;
       }
@@ -918,6 +1006,13 @@ async function navSheet(tab) {
       <span style="color:var(--accent)">${icon('i-bmf')}</span><span><b>Page ${m.page + 1}</b>${m.snippet ? `<div class="sub">${esc(m.snippet)}…</div>` : ''}</span></button>
       <button class="del" data-delbm="${m.i}" aria-label="Supprimer">✕</button></div></li>`).join('')}</ul>`
       : `<div class="muted" style="text-align:center;padding:30px 10px">Aucun signet.<br>Touchez l'icône signet en haut pour marquer une page.</div>`;
+  } else if (tab === 'hl') {
+    const list = (b.highlights || []).slice().sort((x, y) => x.page - y.page || x.created - y.created);
+    body.innerHTML = list.length ? `<ul class="list">${list.map((h) => `<li><div><button data-go="${h.page}" style="text-align:left;flex:1;display:flex;gap:10px">
+      <span class="c-${h.color}" style="width:5px;border-radius:3px;flex:none;align-self:stretch"></span>
+      <span><span class="muted" style="font-size:12px">Page ${h.page + 1}</span><div class="serif" style="margin-top:3px;line-height:1.4">${esc(h.text)}</div>${h.note ? `<div class="sub">📝 ${esc(h.note)}</div>` : ''}</span></button>
+      <button class="del" data-delhl="${h.id}" aria-label="Supprimer">✕</button></div></li>`).join('')}</ul>`
+      : `<div class="muted" style="text-align:center;padding:30px 10px;line-height:1.5">Aucun passage surligné.<br>Appuyez longuement sur un mot, étendez la sélection, puis choisissez une couleur.</div>`;
   } else {
     const list = b.notes.slice().sort((x, y) => x.page - y.page || x.created - y.created);
     body.innerHTML = `<div class="lbl" style="margin-top:4px">Nouvelle note — page ${R.page + 1}</div>
@@ -1009,7 +1104,7 @@ function displaySheet() {
     <div class="lbl">Luminosité</div>
     <div style="display:flex;align-items:center;gap:10px">☼<input type="range" id="dimR" min="0" max="0.6" step="0.02" value="${0.6 - prefs.dim}">☀</div>
     <div class="toggle"><span>Garder l'écran allumé</span><button class="sw ${prefs.wake ? 'on' : ''}" id="wakeT" aria-label="Garder l'écran allumé"></button></div>
-    <p class="muted" style="font-size:12px;margin:4px 0 0">Astuce : en mode Livre, double-touchez une page pour zoomer.</p>`, (body) => {
+    <p class="muted" style="font-size:12px;margin:4px 0 0">Astuces : double-touchez une page pour zoomer (mode Livre). Appuyez longuement sur un mot pour sélectionner du texte et le surligner.</p>`, (body) => {
     body.onclick = async (e) => {
       const m = e.target.closest('[data-mode]'), t = e.target.closest('[data-theme]');
       if (m && m.dataset.mode !== prefs.mode) { prefs.mode = m.dataset.mode; savePrefs(); R.zoom = 1; $('#stage').classList.remove('zoomed'); R.cache.clear(); closeSheet(); await applyMode(); }
@@ -1019,6 +1114,59 @@ function displaySheet() {
     $('#dimR').oninput = (e) => { prefs.dim = +(0.6 - e.target.value).toFixed(2); $('#dim').style.opacity = prefs.dim; savePrefs(); };
   });
 }
+
+/* --- Sélection de texte et surlignage --- */
+let selTimer = null;
+document.addEventListener('selectionchange', () => {
+  clearTimeout(selTimer);
+  const sel = window.getSelection();
+  const node = sel && sel.anchorNode;
+  const el = node && (node.nodeType === 1 ? node : node.parentElement);
+  const wrap = el && el.closest && el.closest('#reader .pagewrap');
+  const valid = !!(R.book && wrap && !sel.isCollapsed && sel.rangeCount && sel.toString().trim());
+  if (valid) {
+    R.selRange = sel.getRangeAt(0).cloneRange(); R.selText = sel.toString().replace(/\s+/g, ' ').trim(); R.selWrap = wrap;
+    selTimer = setTimeout(() => { $('#selbar').classList.remove('hidden'); clearTimeout(R.chromeTimer); }, 150);
+  } else {
+    // Délai : un toucher sur la barre efface parfois la sélection juste avant le clic.
+    selTimer = setTimeout(() => { $('#selbar').classList.add('hidden'); }, 400);
+  }
+});
+
+function selectionRects(range, wrap) {
+  const b = wrap.getBoundingClientRect(); const out = [];
+  for (const r of range.getClientRects()) {
+    const x = Math.max(r.left, b.left), y = Math.max(r.top, b.top), x2 = Math.min(r.right, b.right), y2 = Math.min(r.bottom, b.bottom);
+    if (x2 - x < 1 || y2 - y < 1) continue;
+    out.push([(x - b.left) / b.width, (y - b.top) / b.height, (x2 - x) / b.width, (y2 - y) / b.height].map((v) => +v.toFixed(5)));
+  }
+  const inside = (r, o) => o[0] <= r[0] + 1e-4 && o[1] <= r[1] + 1e-4 && o[0] + o[2] >= r[0] + r[2] - 1e-4 && o[1] + o[3] >= r[1] + r[3] - 1e-4;
+  return out.filter((r, i) => !out.some((o, j) => j !== i && inside(r, o) && (o[2] * o[3] > r[2] * r[3] || j < i)));
+}
+
+$('#selbar').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-hl]'); if (!btn || !R.book) return;
+  const act = btn.dataset.hl;
+  if (!R.selRange || !R.selWrap) { $('#selbar').classList.add('hidden'); return; }
+  if (act === 'copy') {
+    try { await navigator.clipboard.writeText(R.selText); toast('Texte copié', 1200); }
+    catch (err) { try { document.execCommand('copy'); toast('Texte copié', 1200); } catch (e2) { toast('Copie impossible', 1200); } }
+  } else {
+    const rects = selectionRects(R.selRange, R.selWrap);
+    if (!rects.length) { toast('Sélection introuvable, réessayez', 1500); return; }
+    let note = '';
+    if (act === 'note') { note = prompt('Votre note sur ce passage :', ''); if (note === null) return; }
+    R.book.highlights.push({ id: uid(), page: +R.selWrap.dataset.page, rects, color: act === 'note' ? 'yellow' : act,
+      text: R.selText.slice(0, 800), note: (note || '').trim(), created: Date.now() });
+    await DB.put('books', R.book);
+    redrawAllHighlights();
+    toast(act === 'note' ? 'Passage surligné avec votre note' : 'Passage surligné', 1200);
+    if (navigator.vibrate) try { navigator.vibrate(8); } catch (e3) {}
+  }
+  const sel = window.getSelection(); if (sel) sel.removeAllRanges();
+  R.selRange = null; R.selWrap = null;
+  $('#selbar').classList.add('hidden');
+});
 
 /* =========================================================
    Démarrage

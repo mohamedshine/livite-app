@@ -1,5 +1,5 @@
 // LIVITE — service worker : rend l'application utilisable hors connexion.
-const VERSION = 'livite-v2';
+const VERSION = 'livite-v3';
 const PDFJS = 'https://fastly.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/';
 const CORE = [
   './',
