@@ -828,6 +828,7 @@ async function showPage(index, dir) {
     }
     flip.remove();
     R.animating = false;
+    if (R.queued) { const q = R.queued; R.queued = 0; setTimeout(() => go(q), 0); }
     if (navigator.vibrate) try { navigator.vibrate(5); } catch (e) {}
   } else {
     const changed = index !== R.page;
@@ -855,7 +856,8 @@ function cloneCanvas(wrap) {
 }
 
 function go(delta) {
-  if (!R.pdf || R.animating) return;
+  if (!R.pdf) return;
+  if (R.animating) { R.queued = delta; return; }
   if (prefs.mode === 'text') { textNext(delta); return; }
   const n = R.page + delta;
   if (n < 0 || n >= R.book.pages) { toast(n < 0 ? 'Première page' : 'Fin du document', 1200); return; }
@@ -1036,8 +1038,8 @@ function markedHTML(text, page) {
     if (h.page !== page) continue;
     const parts = (h.parts && h.parts.length ? h.parts : [h.text]).map(norm).filter((x) => x.length > 2);
     for (const part of parts) {
-      let from = 0, idx;
-      while ((idx = text.indexOf(part, from)) >= 0) { ranges.push([idx, idx + part.length, h.color]); from = idx + part.length; }
+      const idx = text.indexOf(part);
+      if (idx >= 0) ranges.push([idx, idx + part.length, h.color]);
     }
   }
   if (!ranges.length) return esc(text);
@@ -1158,8 +1160,27 @@ async function maybeExtend(force) {
 }
 function relayoutText() {
   if (!R.tw) return;
+  // On mémorise le premier mot visible, puis on retrouve sa nouvelle page écran.
+  const f = $('#tvframe').getBoundingClientRect();
+  let anchor = null;
+  try {
+    const cr = document.caretRangeFromPoint ? document.caretRangeFromPoint(f.left + 4, f.top + 8)
+      : (document.caretPositionFromPoint && (() => { const cp = document.caretPositionFromPoint(f.left + 4, f.top + 8); if (!cp) return null; const r = document.createRange(); r.setStart(cp.offsetNode, cp.offset); return r; })());
+    if (cr && $('#article').contains(cr.startContainer)) anchor = { node: cr.startContainer, off: cr.startOffset };
+  } catch (e) {}
   const pg = pageForSub(R.sub), delta = R.sub - colOfPage(pg);
-  layoutText(); setSub(colOfPage(pg) + Math.max(0, delta));
+  layoutText();
+  if (anchor) {
+    try {
+      const art = $('#article'); const prev = art.style.transform; art.style.transform = 'none';
+      const r = document.createRange(); r.setStart(anchor.node, Math.min(anchor.off, (anchor.node.length || 0)));
+      const rect = r.getClientRects()[0] || (anchor.node.parentElement && anchor.node.parentElement.getBoundingClientRect());
+      const x = rect.left - art.getBoundingClientRect().left;
+      art.style.transform = prev;
+      setSub(Math.floor((x + 2) / R.tvStep)); return;
+    } catch (e) {}
+  }
+  setSub(colOfPage(pg) + Math.max(0, delta));
 }
 
 async function showTextPage(index) { await openFlowAt(index); }
@@ -1192,11 +1213,13 @@ async function turnText(dir, apply) {
     neo.remove(); old.remove();
   }
   R.animating = false;
+  if (R.queued) { const q = R.queued; R.queued = 0; setTimeout(() => go(q), 0); }
   if (navigator.vibrate) try { navigator.vibrate(5); } catch (e) {}
 }
 
 async function textNext(delta) {
-  if (R.animating || !R.tw) return;
+  if (!R.tw) return;
+  if (R.animating) { R.queued = delta; return; }
   if (delta > 0) {
     if (R.sub >= R.subCount - 1 && R.tw.end < R.book.pages) {
       while (R.extending) await new Promise((r) => setTimeout(r, 50));
