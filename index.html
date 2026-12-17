@@ -111,7 +111,9 @@ svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stro
 .slot .pagewrap{box-shadow:none}
 .slot .num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#999;font-size:13px}
 #textview{position:absolute;inset:0;background:var(--pagebg);color:var(--rtext);overflow:hidden;perspective:2400px;touch-action:none}
-#tvframe,.tvflip .tvf{position:absolute;top:calc(var(--safe-top) + 46px);bottom:calc(var(--safe-bot) + 40px);left:var(--tv-margin,24px);right:var(--tv-margin,24px);overflow:hidden}
+#tvframe,.tvflip .tvf{position:absolute;top:calc(var(--safe-top) + 46px);bottom:calc(var(--safe-bot) + 40px);left:max(var(--tv-margin,24px),calc(50% - 340px));right:max(var(--tv-margin,24px),calc(50% - 340px));overflow:hidden}
+.imgnote{font-family:var(--sans);font-size:.75em;text-align:center;opacity:.7;margin:.6em 0 1em}
+.imgnote button{color:var(--accent);font-weight:600;text-decoration:underline}
 .tvflip{position:absolute;inset:0;background:var(--pagebg);transform-origin:left center;backface-visibility:hidden;-webkit-backface-visibility:hidden;will-change:transform;z-index:4;box-shadow:0 0 30px rgba(0,0,0,.18)}
 .tvflip.still{box-shadow:none;z-index:3}
 .tvflip .shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,0) 35%,rgba(0,0,0,.22));opacity:0}
@@ -656,7 +658,7 @@ function applyTypography() {
 async function openBook(id) {
   const b = books.find((x) => x.id === id); if (!b) return;
   R.book = b; R.page = Math.min(b.page, Math.max(0, b.pages - 1)); R.cache.clear(); R.pending.clear(); R.texts.clear(); R.zoom = 1;
-  R.outline = null; R.lastQuery = ''; R.lastResults = null; R.blocks = new Map(); $('#stage').classList.remove('zoomed');
+  R.outline = null; R.lastQuery = ''; R.lastResults = null; R.blocks = new Map(); R.tw = null; R.marks = []; $('#stage').classList.remove('zoomed');
   $('#article').innerHTML = '';
   applyReaderClass();
   $('#reader').classList.remove('hidden');
@@ -791,7 +793,7 @@ async function applyMode() {
   $('#stage').classList.toggle('zoomed', m === 'book' && R.zoom > 1);
   if (m === 'book') { $('#scroller').innerHTML = ''; await showPage(R.page, 0); }
   else if (m === 'scroll') { $('#pagebox').innerHTML = ''; await buildScroller(); }
-  else { $('#scroller').innerHTML = ''; $('#pagebox').innerHTML = ''; applyTypography(); await showTextPage(R.page, 0); }
+  else { $('#scroller').innerHTML = ''; $('#pagebox').innerHTML = ''; R.tw = null; applyTypography(); await openFlowAt(R.page); }
 }
 
 /* --- Mode Livre --- */
@@ -858,14 +860,13 @@ function go(delta) {
   const n = R.page + delta;
   if (n < 0 || n >= R.book.pages) { toast(n < 0 ? 'Première page' : 'Fin du document', 1200); return; }
   if (prefs.mode === 'book') showPage(n, delta);
-  else if (prefs.mode === 'text') showTextPage(n, delta);
   else scrollToPage(n);
 }
 
 function goTo(index) {
   index = Math.max(0, Math.min(R.book.pages - 1, index));
   if (prefs.mode === 'book') showPage(index, 0);
-  else if (prefs.mode === 'text') showTextPage(index, 0);
+  else if (prefs.mode === 'text') openFlowAt(index);
   else scrollToPage(index);
 }
 
@@ -959,6 +960,7 @@ const selecting = () => { const sel = window.getSelection(); return !!(sel && !s
     const b = e.target.closest('[data-tv]'); if (!b) return;
     if (b.dataset.tv === 'next') go(1);
     if (b.dataset.tv === 'book') { prefs.mode = 'book'; savePrefs(); applyMode(); }
+    if (b.dataset.tv === 'orig') { R.page = +b.dataset.page; prefs.mode = 'book'; savePrefs(); applyMode(); toast('Mode Livre — Aa pour revenir à la liseuse', 2200); }
   });
 })();
 
@@ -1048,44 +1050,97 @@ function markedHTML(text, page) {
   return out + esc(text.slice(pos));
 }
 
-async function showTextPage(index, dir, atEnd = false) {
-  if (!R.pdf) return;
-  index = Math.max(0, Math.min(R.book.pages - 1, index));
-  let blocks = [];
-  try { blocks = await pageBlocks(index); } catch (e) {}
-  const html = !blocks.length
-    ? `<div class="empty-page">Cette page ne contient pas de texte à agrandir<br>(image, schéma ou page scannée).<br><button class="btn alt" data-tv="book">Voir la page originale</button></div>`
-    : blocks.map((b) => b.type === 'h' ? `<h${b.level}>${markedHTML(b.text, index)}</h${b.level}>` : `<p>${markedHTML(b.text, index)}</p>`).join('');
-  const apply = () => {
-    $('#article').innerHTML = html;
-    R.page = index; layoutText();
-    R.sub = atEnd ? R.subCount - 1 : 0; setSub(R.sub);
-    setPage(index);
-  };
-  await turnText(dir, apply);
-  if (index + 1 < R.book.pages) pageBlocks(index + 1).catch(() => {});
+/* La liseuse affiche un flux continu de plusieurs pages PDF : les phrases coupées entre deux pages sont recollées. */
+const FLOW_CHUNK = 6;
+async function buildFlow(start, end) {
+  const paras = [];
+  for (let pg = start; pg < end; pg++) {
+    let blocks = [];
+    try { blocks = await pageBlocks(pg); } catch (e) {}
+    if (!blocks.length) { paras.push({ img: pg }); continue; }
+    blocks.forEach((b, k) => {
+      const last = paras[paras.length - 1];
+      const lastSeg = last && last.segs && last.segs[last.segs.length - 1];
+      if (k === 0 && b.type === 'p' && last && last.tag === 'p' && lastSeg && !/[.!?:»"”…)]\s*$/.test(lastSeg.text)) {
+        last.segs.push({ p: pg, text: b.text });
+      } else {
+        paras.push({ tag: b.type === 'h' ? 'h' + b.level : 'p', segs: [{ p: pg, text: b.text }] });
+      }
+    });
+  }
+  const html = paras.map((x) => {
+    if (x.img !== undefined) return `<div class="imgnote"><span class="seg" data-p="${x.img}"></span>— Page ${x.img + 1} : illustration ou page scannée · <button data-tv="orig" data-page="${x.img}">voir l'original</button> —</div>`;
+    let inner = '';
+    x.segs.forEach((sg, i) => {
+      let t = sg.text;
+      if (i > 0) {
+        const prev = x.segs[i - 1].text;
+        if (/[A-Za-zÀ-ÿ]-$/.test(prev) && /^[a-zà-ÿ]/.test(t)) inner = inner.replace(/-(<\/span>)$/, '$1'); else inner += ' ';
+      }
+      inner += `<span class="seg" data-p="${sg.p}">${markedHTML(t, sg.p)}</span>`;
+    });
+    return `<${x.tag}>${inner}</${x.tag}>`;
+  }).join('');
+  $('#article').innerHTML = html;
+  R.tw = { start, end };
+  layoutText();
+}
+
+/* Repère, pour chaque page PDF, la colonne (page écran) où elle commence. */
+function computeMarks() {
+  const art = $('#article'); const ar = art.getBoundingClientRect(); const H = $('#tvframe').clientHeight;
+  const seen = new Set(); R.marks = [];
+  art.querySelectorAll('.seg').forEach((sp) => {
+    const pg = +sp.dataset.p; if (seen.has(pg)) return; seen.add(pg);
+    const r = sp.getClientRects()[0] || sp.getBoundingClientRect();
+    const x = r.left - ar.left, y = r.top - ar.top;
+    R.marks.push({ p: pg, col: Math.max(0, Math.floor((x + 2) / R.tvStep)), top: y < H * 0.12 });
+  });
+}
+function pageForSub(c) {
+  let res = R.tw ? R.tw.start : 0;
+  for (const m of R.marks || []) if (m.col < c || (m.col === c && m.top)) res = m.p;
+  return res;
+}
+function colOfPage(pg) { const m = (R.marks || []).find((x) => x.p === pg); return m ? m.col : 0; }
+
+async function openFlowAt(pg) {
+  pg = Math.max(0, Math.min(R.book.pages - 1, pg));
+  await buildFlow(pg, Math.min(R.book.pages, pg + FLOW_CHUNK));
+  setSub(0);
 }
 
 /* Découpe le texte en pages écran (colonnes CSS) à la taille choisie. */
 function layoutText() {
   const frame = $('#tvframe'), art = $('#article');
-  const W = frame.clientWidth, H = frame.clientHeight;
-  const gap = Math.round(parseFloat(getComputedStyle(frame).left) * 2) || 48;
+  const W = frame.clientWidth;
+  const gap = 48;
   art.style.columnWidth = W + 'px'; art.style.columnGap = gap + 'px'; art.style.width = W + 'px';
   R.tvStep = W + gap;
-  R.subCount = Math.max(1, Math.round((art.scrollWidth + gap) / R.tvStep));
+  const prev = art.style.transform; art.style.transform = 'none';
+  // Largeur réelle du contenu, colonnes comprises.
+  const rg = document.createRange(); rg.selectNodeContents(art);
+  const rects = [...rg.getClientRects()]; const left = art.getBoundingClientRect().left;
+  const right = rects.length ? Math.max(...rects.map((r) => r.right)) - left : W;
+  R.subCount = Math.max(1, Math.ceil((Math.max(right, art.scrollWidth > W ? art.scrollWidth : 0) - 1) / R.tvStep));
+  computeMarks();
+  art.style.transform = prev;
 }
 function setSub(k) {
   R.sub = Math.max(0, Math.min(R.subCount - 1, k));
   $('#article').style.transform = `translateX(${-R.sub * R.tvStep}px)`;
+  const pg = pageForSub(R.sub);
   $('#tvHead').textContent = R.book ? R.book.title : '';
-  $('#tvFoot').textContent = `Page ${R.page + 1} sur ${R.book.pages}` + (R.subCount > 1 ? `  ·  ${R.sub + 1}/${R.subCount}` : '');
+  $('#tvFoot').textContent = `Page ${pg + 1} sur ${R.book.pages}`;
+  if (pg !== R.page || !R.book.lastOpened) setPage(pg); else updateUI();
 }
 function relayoutText() {
-  const frac = R.subCount ? R.sub / R.subCount : 0;
-  layoutText(); setSub(Math.floor(frac * R.subCount + 0.001));
+  if (!R.tw) return;
+  const pg = pageForSub(R.sub), delta = R.sub - colOfPage(pg);
+  layoutText(); setSub(colOfPage(pg) + Math.max(0, delta));
 }
 
+async function showTextPage(index) { await openFlowAt(index); }
 function cloneTextView() {
   const tv = $('#textview');
   const f = document.createElement('div'); f.className = 'tvflip';
@@ -1118,14 +1173,30 @@ async function turnText(dir, apply) {
   if (navigator.vibrate) try { navigator.vibrate(5); } catch (e) {}
 }
 
-function textNext(delta) {
-  if (R.animating) return;
+async function textNext(delta) {
+  if (R.animating || !R.tw) return;
   if (delta > 0) {
     if (R.sub < R.subCount - 1) { turnText(1, () => setSub(R.sub + 1)); return; }
-    if (R.page < R.book.pages - 1) showTextPage(R.page + 1, 1); else toast('Fin du document', 1200);
+    if (R.tw.end >= R.book.pages) { toast('Fin du document', 1200); return; }
+    R.animating = true;
+    try {
+      const pg = pageForSub(R.sub), delta0 = R.sub - colOfPage(pg);
+      // Le flux s'allonge ; au-delà de ~30 pages, on repart de la page en cours pour rester fluide.
+      const start = R.tw.end - R.tw.start > 30 ? Math.max(0, pg - 1) : R.tw.start;
+      await buildFlow(start, Math.min(R.book.pages, R.tw.end + FLOW_CHUNK));
+      setSub(colOfPage(pg) + delta0);
+    } finally { R.animating = false; }
+    if (R.sub < R.subCount - 1) turnText(1, () => setSub(R.sub + 1));
   } else {
     if (R.sub > 0) { turnText(-1, () => setSub(R.sub - 1)); return; }
-    if (R.page > 0) showTextPage(R.page - 1, -1, true); else toast('Première page', 1200);
+    if (R.tw.start <= 0) { toast('Première page', 1200); return; }
+    R.animating = true;
+    const oldStart = R.tw.start;
+    try {
+      await buildFlow(Math.max(0, oldStart - FLOW_CHUNK), Math.min(R.tw.end, oldStart + 24));
+      setSub(colOfPage(oldStart));
+    } finally { R.animating = false; }
+    if (R.sub > 0) turnText(-1, () => setSub(R.sub - 1));
   }
 }
 
@@ -1482,7 +1553,9 @@ $('#selbar').addEventListener('click', async (e) => {
     catch (err) { try { document.execCommand('copy'); toast('Texte copié', 1200); } catch (e2) { toast('Copie impossible', 1200); } }
     clear(); return;
   }
-  const page = R.selWrap ? +R.selWrap.dataset.page : R.page;
+  let page = R.page;
+  if (R.selWrap) page = +R.selWrap.dataset.page;
+  else { const n = R.selRange.startContainer; const el0 = n.nodeType === 1 ? n : n.parentElement; const sg = el0 && el0.closest('.seg'); if (sg) page = +sg.dataset.p; }
   const rects = R.selWrap ? selectionRects(R.selRange, R.selWrap) : [];
   if (R.selWrap && !rects.length) { toast('Sélection introuvable, réessayez', 1500); return; }
   let comment = '';
@@ -1503,12 +1576,10 @@ $('#selbar').addEventListener('click', async (e) => {
 });
 
 async function refreshTextMarks() {
-  if (!R.book || prefs.mode !== 'text') return;
-  const blocks = await pageBlocks(R.page).catch(() => []);
-  if (!blocks.length) return;
+  if (!R.book || prefs.mode !== 'text' || !R.tw) return;
   const sub = R.sub;
-  $('#article').innerHTML = blocks.map((b) => b.type === 'h' ? `<h${b.level}>${markedHTML(b.text, R.page)}</h${b.level}>` : `<p>${markedHTML(b.text, R.page)}</p>`).join('');
-  layoutText(); setSub(sub);
+  await buildFlow(R.tw.start, R.tw.end);
+  setSub(sub);
 }
 
 /* =========================================================
