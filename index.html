@@ -110,16 +110,26 @@ svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stro
 .slot{margin:0 auto 14px;position:relative;background:var(--pagebg);box-shadow:0 4px 18px rgba(0,0,0,.15)}
 .slot .pagewrap{box-shadow:none}
 .slot .num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#999;font-size:13px}
-#textview{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--pagebg);color:var(--rtext);touch-action:pan-y;padding:calc(var(--safe-top) + 72px) var(--tv-margin,24px) calc(var(--safe-bot) + 110px)}
-#article{max-width:36em;margin:0 auto;font-size:var(--tv-size,20px);line-height:var(--tv-lh,1.65);font-family:var(--tv-font,var(--serif));-webkit-user-select:text;user-select:text;-webkit-hyphens:auto;hyphens:auto;overflow-wrap:break-word;word-spacing:var(--tv-ws,normal);letter-spacing:var(--tv-ls,normal)}
-#article p{margin:0 0 .85em}
-#article.justify p{text-align:justify}
-#article h2{font-size:1.4em;line-height:1.25;margin:.4em 0 .7em;font-weight:700}
-#article h3{font-size:1.15em;line-height:1.3;margin:1em 0 .5em;font-weight:700}
-#article .pnum{font-family:var(--sans);font-size:12px;letter-spacing:.1em;text-transform:uppercase;opacity:.5;margin-bottom:1.4em;text-align:center}
-#article .empty-page{font-family:var(--sans);font-size:15px;line-height:1.5;text-align:center;opacity:.85;padding:40px 10px}
-#article .empty-page .btn{margin-top:16px}
-#article .tv-next{display:block;margin:2.2em auto 0;font-family:var(--sans);font-size:15px;font-weight:600;color:var(--accent);padding:12px 22px;border-radius:12px;border:1.5px solid currentColor}
+#textview{position:absolute;inset:0;background:var(--pagebg);color:var(--rtext);overflow:hidden;perspective:2400px;touch-action:none}
+#tvframe,.tvflip .tvf{position:absolute;top:calc(var(--safe-top) + 46px);bottom:calc(var(--safe-bot) + 40px);left:var(--tv-margin,24px);right:var(--tv-margin,24px);overflow:hidden}
+.tvflip{position:absolute;inset:0;background:var(--pagebg);transform-origin:left center;backface-visibility:hidden;-webkit-backface-visibility:hidden;will-change:transform;z-index:4;box-shadow:0 0 30px rgba(0,0,0,.18)}
+.tvflip.still{box-shadow:none;z-index:3}
+.tvflip .shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,0) 35%,rgba(0,0,0,.22));opacity:0}
+.tvflip .tvhead,.tvflip .tvfoot{opacity:.45}
+#article,.tvart{height:100%;column-fill:auto;font-size:var(--tv-size,20px);line-height:var(--tv-lh,1.65);font-family:var(--tv-font,var(--serif));-webkit-user-select:text;user-select:text;-webkit-hyphens:auto;hyphens:auto;overflow-wrap:break-word;word-spacing:var(--tv-ws,normal);letter-spacing:var(--tv-ls,normal);orphans:2;widows:2;will-change:transform}
+#article p,.tvart p{margin:0 0 .8em}
+#article.justify p,.tvart.justify p{text-align:justify}
+#article h2,.tvart h2{font-size:1.4em;line-height:1.25;margin:0 0 .7em;font-weight:700;break-after:avoid}
+#article h3,.tvart h3{font-size:1.15em;line-height:1.3;margin:.6em 0 .5em;font-weight:700;break-after:avoid}
+#article mark,.tvart mark{color:inherit;border-radius:2px;padding:0 .04em}
+mark.c-yellow{background:rgba(255,214,0,.45)}mark.c-green{background:rgba(110,210,110,.45)}mark.c-blue{background:rgba(100,170,255,.45)}mark.c-pink{background:rgba(255,120,170,.45)}
+#reader.t-night mark{opacity:.85;color:#111}
+.tvhead,.tvfoot{position:absolute;left:0;right:0;text-align:center;font-family:var(--sans);font-size:11px;letter-spacing:.06em;opacity:.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 60px;pointer-events:none}
+.tvhead{top:calc(var(--safe-top) + 16px)}
+.tvfoot{bottom:calc(var(--safe-bot) + 12px);font-variant-numeric:tabular-nums}
+.empty-page{font-family:var(--sans);font-size:15px;line-height:1.5;text-align:center;opacity:.85;padding:40px 10px}
+.empty-page .btn{margin-top:16px}
+.quote{font-family:var(--serif);font-style:italic;border-left:3px solid var(--accent);padding:2px 0 2px 10px;margin-top:4px;line-height:1.45}
 #stage.zoomed #pagebox{margin:auto}
 .zoomrow{display:flex;align-items:center;gap:10px}
 .zoomrow .zb{width:48px;height:42px;border-radius:12px;background:var(--chip);font-size:20px;font-weight:600;display:flex;align-items:center;justify-content:center}
@@ -263,7 +273,7 @@ label.btn,label.iconbtn{cursor:pointer}
 <section id="reader" class="hidden">
   <div id="stage"><div id="pagebox"></div></div>
   <div id="scroller" class="hidden"></div>
-  <div id="textview" class="hidden"><article id="article"></article></div>
+  <div id="textview" class="hidden"><div class="tvhead" id="tvHead"></div><div id="tvframe"><article id="article"></article></div><div class="tvfoot" id="tvFoot"></div></div>
   <div id="loading"><div class="spin"></div><span>Ouverture…</span></div>
   <div id="dim"></div>
   <div id="topbar" class="chrome">
@@ -293,7 +303,7 @@ label.btn,label.iconbtn{cursor:pointer}
   <button class="dot c-blue" data-hl="blue" aria-label="Surligner en bleu"></button>
   <button class="dot c-pink" data-hl="pink" aria-label="Surligner en rose"></button>
   <span class="sep"></span>
-  <button class="tx" data-hl="note">Note</button>
+  <button class="tx" data-hl="note">📝 Note</button>
   <button class="tx" data-hl="copy">Copier</button>
 </div>
 <div id="busy" class="hidden"><div class="card"><div class="spin"></div><b id="busyTitle">Importation…</b><small id="busyText"></small></div></div>
@@ -640,6 +650,7 @@ function applyTypography() {
   tv.style.setProperty('--tv-ws', prefs.font === 'easy' ? '.12em' : 'normal');
   tv.style.setProperty('--tv-ls', prefs.font === 'easy' ? '.02em' : 'normal');
   art.classList.toggle('justify', !!prefs.justify);
+  if (R.book && prefs.mode === 'text' && !$('#textview').classList.contains('hidden')) relayoutText();
 }
 
 async function openBook(id) {
@@ -843,6 +854,7 @@ function cloneCanvas(wrap) {
 
 function go(delta) {
   if (!R.pdf || R.animating) return;
+  if (prefs.mode === 'text') { textNext(delta); return; }
   const n = R.page + delta;
   if (n < 0 || n >= R.book.pages) { toast(n < 0 ? 'Première page' : 'Fin du document', 1200); return; }
   if (prefs.mode === 'book') showPage(n, delta);
@@ -937,10 +949,10 @@ const selecting = () => { const sel = window.getSelection(); return !!(sel && !s
     if (!on) return; on = false;
     if (selecting() || e.target.closest('button')) return;
     const dx = e.clientX - sx, dy = e.clientY - sy, dt = Date.now() - t0;
-    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5 && dt < 800) { go(dx < 0 ? 1 : -1); return; }
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2 && dt < 900) { go(dx < 0 ? 1 : -1); return; }
     if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && dt < 450) {
       const W = window.innerWidth;
-      if (e.clientX < W * 0.15) go(-1); else if (e.clientX > W * 0.85) go(1); else showChrome();
+      if (e.clientX < W * 0.25) go(-1); else if (e.clientX > W * 0.75) go(1); else showChrome();
     }
   });
   $('#article').addEventListener('click', (e) => {
@@ -1014,21 +1026,107 @@ async function pageBlocks(i) {
   return blocks;
 }
 
-async function showTextPage(index, dir) {
+/* Surlignages dans le texte remis en forme : on retrouve les passages par leur texte. */
+function markedHTML(text, page) {
+  const ranges = [];
+  const norm = (x) => x.replace(/\s+/g, ' ').trim();
+  for (const h of (R.book.highlights || [])) {
+    if (h.page !== page) continue;
+    const parts = (h.parts && h.parts.length ? h.parts : [h.text]).map(norm).filter((x) => x.length > 2);
+    for (const part of parts) {
+      let from = 0, idx;
+      while ((idx = text.indexOf(part, from)) >= 0) { ranges.push([idx, idx + part.length, h.color]); from = idx + part.length; }
+    }
+  }
+  if (!ranges.length) return esc(text);
+  ranges.sort((x, y) => x[0] - y[0]);
+  let out = '', pos = 0;
+  for (const [st, en, col] of ranges) {
+    if (st < pos) continue;
+    out += esc(text.slice(pos, st)) + `<mark class="c-${col}">` + esc(text.slice(st, en)) + '</mark>'; pos = en;
+  }
+  return out + esc(text.slice(pos));
+}
+
+async function showTextPage(index, dir, atEnd = false) {
   if (!R.pdf) return;
   index = Math.max(0, Math.min(R.book.pages - 1, index));
   let blocks = [];
   try { blocks = await pageBlocks(index); } catch (e) {}
-  const art = $('#article');
-  let html = `<div class="pnum">Page ${index + 1} sur ${R.book.pages}</div>`;
-  if (!blocks.length) html += `<div class="empty-page">Cette page ne contient pas de texte à agrandir<br>(image, schéma ou page scannée).<br><button class="btn alt" data-tv="book">Voir la page originale</button></div>`;
-  else html += blocks.map((b) => b.type === 'h' ? `<h${b.level}>${esc(b.text)}</h${b.level}>` : `<p>${esc(b.text)}</p>`).join('');
-  if (index < R.book.pages - 1) html += `<button class="tv-next" data-tv="next">Page suivante →</button>`;
-  art.innerHTML = html;
-  $('#textview').scrollTop = 0;
-  if (dir) art.animate([{ transform: `translateX(${dir > 0 ? 36 : -36}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240, easing: 'ease-out' });
-  setPage(index);
+  const html = !blocks.length
+    ? `<div class="empty-page">Cette page ne contient pas de texte à agrandir<br>(image, schéma ou page scannée).<br><button class="btn alt" data-tv="book">Voir la page originale</button></div>`
+    : blocks.map((b) => b.type === 'h' ? `<h${b.level}>${markedHTML(b.text, index)}</h${b.level}>` : `<p>${markedHTML(b.text, index)}</p>`).join('');
+  const apply = () => {
+    $('#article').innerHTML = html;
+    R.page = index; layoutText();
+    R.sub = atEnd ? R.subCount - 1 : 0; setSub(R.sub);
+    setPage(index);
+  };
+  await turnText(dir, apply);
   if (index + 1 < R.book.pages) pageBlocks(index + 1).catch(() => {});
+}
+
+/* Découpe le texte en pages écran (colonnes CSS) à la taille choisie. */
+function layoutText() {
+  const frame = $('#tvframe'), art = $('#article');
+  const W = frame.clientWidth, H = frame.clientHeight;
+  const gap = Math.round(parseFloat(getComputedStyle(frame).left) * 2) || 48;
+  art.style.columnWidth = W + 'px'; art.style.columnGap = gap + 'px'; art.style.width = W + 'px';
+  R.tvStep = W + gap;
+  R.subCount = Math.max(1, Math.round((art.scrollWidth + gap) / R.tvStep));
+}
+function setSub(k) {
+  R.sub = Math.max(0, Math.min(R.subCount - 1, k));
+  $('#article').style.transform = `translateX(${-R.sub * R.tvStep}px)`;
+  $('#tvHead').textContent = R.book ? R.book.title : '';
+  $('#tvFoot').textContent = `Page ${R.page + 1} sur ${R.book.pages}` + (R.subCount > 1 ? `  ·  ${R.sub + 1}/${R.subCount}` : '');
+}
+function relayoutText() {
+  const frac = R.subCount ? R.sub / R.subCount : 0;
+  layoutText(); setSub(Math.floor(frac * R.subCount + 0.001));
+}
+
+function cloneTextView() {
+  const tv = $('#textview');
+  const f = document.createElement('div'); f.className = 'tvflip';
+  f.innerHTML = `<div class="tvhead">${esc($('#tvHead').textContent)}</div><div class="tvf"></div><div class="tvfoot">${esc($('#tvFoot').textContent)}</div><div class="shade"></div>`;
+  const art = $('#article').cloneNode(true); art.removeAttribute('id'); art.classList.add('tvart');
+  f.querySelector('.tvf').append(art);
+  return f;
+}
+
+/* Tournage de page « livre » pour la liseuse texte. */
+async function turnText(dir, apply) {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!dir || reduce || $('#textview').classList.contains('hidden') || !$('#article').innerHTML) { apply(); return; }
+  R.animating = true;
+  const tv = $('#textview'); const dur = 480, ease = 'cubic-bezier(.35,.1,.25,1)';
+  const old = cloneTextView();
+  if (dir > 0) {
+    apply(); tv.append(old);
+    old.querySelector('.shade').animate([{ opacity: 0 }, { opacity: 1 }], { duration: dur, easing: ease, fill: 'forwards' });
+    await old.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(-95deg)', opacity: .95 }, { transform: 'rotateY(-180deg)', opacity: 0 }], { duration: dur, easing: ease, fill: 'forwards' }).finished.catch(() => {});
+    old.remove();
+  } else {
+    old.classList.add('still'); tv.append(old);
+    apply(); const neo = cloneTextView(); tv.append(neo);
+    neo.querySelector('.shade').animate([{ opacity: 1 }, { opacity: 0 }], { duration: dur, easing: ease, fill: 'forwards' });
+    await neo.animate([{ transform: 'rotateY(-180deg)', opacity: 0 }, { transform: 'rotateY(-85deg)', opacity: .95 }, { transform: 'rotateY(0deg)', opacity: 1 }], { duration: dur, easing: ease, fill: 'forwards' }).finished.catch(() => {});
+    neo.remove(); old.remove();
+  }
+  R.animating = false;
+  if (navigator.vibrate) try { navigator.vibrate(5); } catch (e) {}
+}
+
+function textNext(delta) {
+  if (R.animating) return;
+  if (delta > 0) {
+    if (R.sub < R.subCount - 1) { turnText(1, () => setSub(R.sub + 1)); return; }
+    if (R.page < R.book.pages - 1) showTextPage(R.page + 1, 1); else toast('Fin du document', 1200);
+  } else {
+    if (R.sub > 0) { turnText(-1, () => setSub(R.sub - 1)); return; }
+    if (R.page > 0) showTextPage(R.page - 1, -1, true); else toast('Première page', 1200);
+  }
 }
 
 document.addEventListener('keydown', (e) => {
@@ -1043,7 +1141,7 @@ document.addEventListener('keydown', (e) => {
 let resizeT;
 window.addEventListener('resize', () => {
   clearTimeout(resizeT);
-  resizeT = setTimeout(() => { if (!R.pdf || prefs.mode === 'text') return; R.cache.clear(); if (prefs.mode === 'book') showPage(R.page, 0); else buildScroller(); }, 250);
+  resizeT = setTimeout(() => { if (!R.pdf) return; if (prefs.mode === 'text') { relayoutText(); return; } R.cache.clear(); if (prefs.mode === 'book') showPage(R.page, 0); else buildScroller(); }, 250);
 });
 
 /* --- Mode Défilement --- */
@@ -1153,6 +1251,7 @@ async function navSheet(tab) {
         else b.notes = b.notes.filter((n) => n.id !== del.dataset.delnote);
         await DB.put('books', b); updateUI(); navSheet(tab); return;
       }
+      if (e.target.closest('#shareNotes')) { shareNotes(); return; }
       if (e.target.closest('#addNote')) {
         const txt = $('#noteIn').value.trim(); if (!txt) return;
         b.notes.push({ id: uid(), page: R.page, text: txt, created: Date.now() });
@@ -1186,10 +1285,24 @@ async function navSheet(tab) {
     body.innerHTML = `<div class="lbl" style="margin-top:4px">Nouvelle note — page ${R.page + 1}</div>
       <textarea id="noteIn" class="note-in" placeholder="Votre idée, un résumé, une citation…"></textarea>
       <div style="text-align:right;margin:8px 0 6px"><button class="btn" id="addNote" style="padding:9px 16px">Enregistrer</button></div>
-      ${list.length ? `<ul class="list">${list.map((n) => `<li><div><button data-go="${n.page}" style="text-align:left;flex:1">
-        <span class="muted" style="font-size:12px">Page ${n.page + 1}</span><div style="margin-top:3px;line-height:1.4;white-space:pre-wrap">${esc(n.text)}</div></button>
-        <button class="del" data-delnote="${n.id}" aria-label="Supprimer">✕</button></div></li>`).join('')}</ul>` : ''}`;
+      ${list.length ? `<div style="display:flex;justify-content:space-between;align-items:center;margin:14px 0 2px"><span class="lbl" style="margin:0">Mes notes (${list.length})</span>
+        <button id="shareNotes" style="color:var(--accent);font-weight:600;font-size:14px">Partager / copier</button></div>
+        <ul class="list">${list.map((n) => `<li><div><button data-go="${n.page}" style="text-align:left;flex:1">
+        <span class="muted" style="font-size:12px">Page ${n.page + 1} · ${new Date(n.created).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</span>
+        ${n.quote ? `<div class="quote">« ${esc(n.quote)} »</div>` : ''}
+        ${n.text ? `<div style="margin-top:5px;line-height:1.4;white-space:pre-wrap">${esc(n.text)}</div>` : ''}</button>
+        <button class="del" data-delnote="${n.id}" aria-label="Supprimer">✕</button></div></li>`).join('')}</ul>`
+      : `<p class="muted" style="font-size:13px;line-height:1.5;margin-top:14px">Astuce : pendant la lecture, sélectionnez un passage (appui long sur un mot) puis touchez <b>Note</b> pour l'enregistrer ici avec votre commentaire.</p>`}`;
   }
+}
+
+async function shareNotes() {
+  const b = R.book; if (!b) return;
+  const list = b.notes.slice().sort((x, y) => x.page - y.page || x.created - y.created);
+  const txt = `Mes notes — ${b.title}${b.author ? ' (' + b.author + ')' : ''}\n\n` + list.map((n) =>
+    `Page ${n.page + 1}\n${n.quote ? '« ' + n.quote + ' »\n' : ''}${n.text ? n.text + '\n' : ''}`).join('\n') + '\n— LIVITE';
+  try { if (navigator.share) { await navigator.share({ title: 'Mes notes — ' + b.title, text: txt }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(txt); toast('Notes copiées : collez-les où vous voulez', 2200); } catch (e) { toast('Impossible de partager les notes', 1500); }
 }
 
 async function outlineItems() {
@@ -1272,7 +1385,7 @@ function displaySheet() {
     <div class="lbl" style="margin-top:2px">Mode de lecture</div>
     ${modeOpt('book', icon('i-book'), 'Livre', 'Pages qui se tournent comme un vrai livre')}
     ${modeOpt('scroll', icon('i-scroll'), 'Défilement', 'Lecture continue, de haut en bas')}
-    ${modeOpt('text', '<b class="serif" style="font-size:19px">Aa</b>', 'Texte agrandi', 'Le texte remis en forme : taille des lettres réglable')}
+    ${modeOpt('text', '<b class="serif" style="font-size:19px">Aa</b>', 'Liseuse', 'Vrai livre : texte à la taille voulue, pages qui se tournent')}
     ${m === 'text' ? `
       <div class="lbl">Taille des lettres</div>
       <div class="zoomrow"><button class="zb" data-fs="-1" aria-label="Lettres plus petites"><span style="font-size:15px">A</span></button>
@@ -1303,7 +1416,7 @@ function displaySheet() {
     <div class="lbl">Luminosité</div>
     <div style="display:flex;align-items:center;gap:10px">☼<input type="range" id="dimR" min="0" max="0.6" step="0.02" value="${0.6 - prefs.dim}">☀</div>
     <div class="toggle"><span>Garder l'écran allumé</span><button class="sw ${prefs.wake ? 'on' : ''}" data-tog="wake" aria-label="Garder l'écran allumé"></button></div>
-    <p class="muted" style="font-size:12px;margin:4px 0 0">Appuyez longuement sur un mot pour sélectionner du texte et le surligner (modes Livre et Défilement).</p>`, (body) => {
+    <p class="muted" style="font-size:12px;margin:4px 0 0">Dans tous les modes : appui long sur un mot → étendez la sélection → choisissez une couleur ou <b>Note</b> pour l'enregistrer dans vos notes.</p>`, (body) => {
     body.scrollTop = keep;
     body.onclick = async (e) => {
       const md = e.target.closest('[data-mode]'), th = e.target.closest('[data-theme]'), st = e.target.closest('[data-set]');
@@ -1334,9 +1447,12 @@ document.addEventListener('selectionchange', () => {
   const node = sel && sel.anchorNode;
   const el = node && (node.nodeType === 1 ? node : node.parentElement);
   const wrap = el && el.closest && el.closest('#reader .pagewrap');
-  const valid = !!(R.book && wrap && !sel.isCollapsed && sel.rangeCount && sel.toString().trim());
+  const inText = el && el.closest && el.closest('#article');
+  const valid = !!(R.book && (wrap || inText) && !sel.isCollapsed && sel.rangeCount && sel.toString().trim());
   if (valid) {
-    R.selRange = sel.getRangeAt(0).cloneRange(); R.selText = sel.toString().replace(/\s+/g, ' ').trim(); R.selWrap = wrap;
+    const raw = sel.toString();
+    R.selRange = sel.getRangeAt(0).cloneRange(); R.selRaw = raw; R.selText = raw.replace(/\s+/g, ' ').trim();
+    R.selWrap = wrap || null; R.selInText = !wrap;
     selTimer = setTimeout(() => { $('#selbar').classList.remove('hidden'); clearTimeout(R.chromeTimer); }, 150);
   } else {
     // Délai : un toucher sur la barre efface parfois la sélection juste avant le clic.
@@ -1358,26 +1474,42 @@ function selectionRects(range, wrap) {
 $('#selbar').addEventListener('click', async (e) => {
   const btn = e.target.closest('[data-hl]'); if (!btn || !R.book) return;
   const act = btn.dataset.hl;
-  if (!R.selRange || !R.selWrap) { $('#selbar').classList.add('hidden'); return; }
+  if (!R.selRange || (!R.selWrap && !R.selInText)) { $('#selbar').classList.add('hidden'); return; }
+  const text = R.selText, parts = (R.selRaw || text).split(/\n+/).map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const clear = () => { const sel = window.getSelection(); if (sel) sel.removeAllRanges(); R.selRange = null; R.selWrap = null; R.selInText = false; $('#selbar').classList.add('hidden'); };
   if (act === 'copy') {
-    try { await navigator.clipboard.writeText(R.selText); toast('Texte copié', 1200); }
+    try { await navigator.clipboard.writeText(text); toast('Texte copié', 1200); }
     catch (err) { try { document.execCommand('copy'); toast('Texte copié', 1200); } catch (e2) { toast('Copie impossible', 1200); } }
-  } else {
-    const rects = selectionRects(R.selRange, R.selWrap);
-    if (!rects.length) { toast('Sélection introuvable, réessayez', 1500); return; }
-    let note = '';
-    if (act === 'note') { note = prompt('Votre note sur ce passage :', ''); if (note === null) return; }
-    R.book.highlights.push({ id: uid(), page: +R.selWrap.dataset.page, rects, color: act === 'note' ? 'yellow' : act,
-      text: R.selText.slice(0, 800), note: (note || '').trim(), created: Date.now() });
-    await DB.put('books', R.book);
-    redrawAllHighlights();
-    toast(act === 'note' ? 'Passage surligné avec votre note' : 'Passage surligné', 1200);
-    if (navigator.vibrate) try { navigator.vibrate(8); } catch (e3) {}
+    clear(); return;
   }
-  const sel = window.getSelection(); if (sel) sel.removeAllRanges();
-  R.selRange = null; R.selWrap = null;
-  $('#selbar').classList.add('hidden');
+  const page = R.selWrap ? +R.selWrap.dataset.page : R.page;
+  const rects = R.selWrap ? selectionRects(R.selRange, R.selWrap) : [];
+  if (R.selWrap && !rects.length) { toast('Sélection introuvable, réessayez', 1500); return; }
+  let comment = '';
+  if (act === 'note') {
+    comment = prompt('Ajouter un commentaire à cette note (facultatif) :', '');
+    if (comment === null) return;
+    comment = comment.trim();
+  }
+  const hl = { id: uid(), page, rects, parts, color: act === 'note' ? 'yellow' : act, text: text.slice(0, 1200), note: comment, created: Date.now() };
+  R.book.highlights.push(hl);
+  if (act === 'note') R.book.notes.push({ id: uid(), page, quote: text.slice(0, 1200), text: comment, hlId: hl.id, created: Date.now() });
+  await DB.put('books', R.book);
+  clear();
+  redrawAllHighlights();
+  if (prefs.mode === 'text') refreshTextMarks();
+  toast(act === 'note' ? 'Enregistré dans vos notes ✓' : 'Passage surligné', 1400);
+  if (navigator.vibrate) try { navigator.vibrate(8); } catch (e3) {}
 });
+
+async function refreshTextMarks() {
+  if (!R.book || prefs.mode !== 'text') return;
+  const blocks = await pageBlocks(R.page).catch(() => []);
+  if (!blocks.length) return;
+  const sub = R.sub;
+  $('#article').innerHTML = blocks.map((b) => b.type === 'h' ? `<h${b.level}>${markedHTML(b.text, R.page)}</h${b.level}>` : `<p>${markedHTML(b.text, R.page)}</p>`).join('');
+  layoutText(); setSub(sub);
+}
 
 /* =========================================================
    Démarrage
