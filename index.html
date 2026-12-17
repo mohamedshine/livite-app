@@ -1069,7 +1069,7 @@ async function buildFlow(start, end) {
     });
   }
   const html = paras.map((x) => {
-    if (x.img !== undefined) return `<div class="imgnote"><span class="seg" data-p="${x.img}"></span>— Page ${x.img + 1} : illustration ou page scannée · <button data-tv="orig" data-page="${x.img}">voir l'original</button> —</div>`;
+    if (x.img !== undefined) return `<div class="imgnote"><span class="sg" data-p="${x.img}"></span>— Page ${x.img + 1} : illustration ou page scannée · <button data-tv="orig" data-page="${x.img}">voir l'original</button> —</div>`;
     let inner = '';
     x.segs.forEach((sg, i) => {
       let t = sg.text;
@@ -1077,7 +1077,7 @@ async function buildFlow(start, end) {
         const prev = x.segs[i - 1].text;
         if (/[A-Za-zÀ-ÿ]-$/.test(prev) && /^[a-zà-ÿ]/.test(t)) inner = inner.replace(/-(<\/span>)$/, '$1'); else inner += ' ';
       }
-      inner += `<span class="seg" data-p="${sg.p}">${markedHTML(t, sg.p)}</span>`;
+      inner += `<span class="sg" data-p="${sg.p}">${markedHTML(t, sg.p)}</span>`;
     });
     return `<${x.tag}>${inner}</${x.tag}>`;
   }).join('');
@@ -1090,7 +1090,7 @@ async function buildFlow(start, end) {
 function computeMarks() {
   const art = $('#article'); const ar = art.getBoundingClientRect(); const H = $('#tvframe').clientHeight;
   const seen = new Set(); R.marks = [];
-  art.querySelectorAll('.seg').forEach((sp) => {
+  art.querySelectorAll('.sg').forEach((sp) => {
     const pg = +sp.dataset.p; if (seen.has(pg)) return; seen.add(pg);
     const r = sp.getClientRects()[0] || sp.getBoundingClientRect();
     const x = r.left - ar.left, y = r.top - ar.top;
@@ -1133,6 +1133,28 @@ function setSub(k) {
   $('#tvHead').textContent = R.book ? R.book.title : '';
   $('#tvFoot').textContent = `Page ${pg + 1} sur ${R.book.pages}`;
   if (pg !== R.page || !R.book.lastOpened) setPage(pg); else updateUI();
+  maybeExtend();
+}
+
+/* Charge à l'avance les pages suivantes : les pages écran déjà calculées restent identiques. */
+async function maybeExtend(force) {
+  if (R.extending || !R.tw || !R.book || R.tw.end >= R.book.pages) return;
+  if (!force && R.sub < R.subCount - 3) return;
+  if (selecting()) return;
+  R.extending = true;
+  try {
+    while (R.animating) await new Promise((r) => setTimeout(r, 60));
+    if (!R.tw) return;
+    const sub = R.sub;
+    if (R.tw.end - R.tw.start > 80) {
+      // Livre très long : on repart de la page en cours pour garder la liseuse rapide.
+      const pg = pageForSub(sub), d = sub - colOfPage(pg);
+      await buildFlow(pg, Math.min(R.book.pages, pg + FLOW_CHUNK + 2));
+      R.extending = false; setSub(colOfPage(pg) + d); return;
+    }
+    await buildFlow(R.tw.start, Math.min(R.book.pages, R.tw.end + FLOW_CHUNK));
+    R.extending = false; setSub(sub);
+  } finally { R.extending = false; }
 }
 function relayoutText() {
   if (!R.tw) return;
@@ -1176,17 +1198,12 @@ async function turnText(dir, apply) {
 async function textNext(delta) {
   if (R.animating || !R.tw) return;
   if (delta > 0) {
-    if (R.sub < R.subCount - 1) { turnText(1, () => setSub(R.sub + 1)); return; }
-    if (R.tw.end >= R.book.pages) { toast('Fin du document', 1200); return; }
-    R.animating = true;
-    try {
-      const pg = pageForSub(R.sub), delta0 = R.sub - colOfPage(pg);
-      // Le flux s'allonge ; au-delà de ~30 pages, on repart de la page en cours pour rester fluide.
-      const start = R.tw.end - R.tw.start > 30 ? Math.max(0, pg - 1) : R.tw.start;
-      await buildFlow(start, Math.min(R.book.pages, R.tw.end + FLOW_CHUNK));
-      setSub(colOfPage(pg) + delta0);
-    } finally { R.animating = false; }
+    if (R.sub >= R.subCount - 1 && R.tw.end < R.book.pages) {
+      while (R.extending) await new Promise((r) => setTimeout(r, 50));
+      if (R.sub >= R.subCount - 1) await maybeExtend(true);
+    }
     if (R.sub < R.subCount - 1) turnText(1, () => setSub(R.sub + 1));
+    else toast('Fin du document', 1200);
   } else {
     if (R.sub > 0) { turnText(-1, () => setSub(R.sub - 1)); return; }
     if (R.tw.start <= 0) { toast('Première page', 1200); return; }
@@ -1555,7 +1572,7 @@ $('#selbar').addEventListener('click', async (e) => {
   }
   let page = R.page;
   if (R.selWrap) page = +R.selWrap.dataset.page;
-  else { const n = R.selRange.startContainer; const el0 = n.nodeType === 1 ? n : n.parentElement; const sg = el0 && el0.closest('.seg'); if (sg) page = +sg.dataset.p; }
+  else { const n = R.selRange.startContainer; const el0 = n.nodeType === 1 ? n : n.parentElement; const sg = el0 && el0.closest('.sg'); if (sg) page = +sg.dataset.p; }
   const rects = R.selWrap ? selectionRects(R.selRange, R.selWrap) : [];
   if (R.selWrap && !rects.length) { toast('Sélection introuvable, réessayez', 1500); return; }
   let comment = '';
